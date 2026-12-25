@@ -186,6 +186,4 @@ def sources():
 
 @app.get(prefix + "/demo/analysis")
 def demo() -> list[Report]:
-    return json.loads(
-        (Path(__file__).resolve().parents[2] / "frontend/public/demo.json").read_text()
-    )
+    return json.loads(Path(__file__).with_name("demo.json").read_text())

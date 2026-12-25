@@ -1,4 +1,8 @@
-export const api = import.meta.env.VITE_API_URL?.replace(/\/$/, "");
+// Services rewrites preserve /api. This code executes in a public browser.
+export const api =
+  import.meta.env.MODE === "services"
+    ? "/api/v1"
+    : import.meta.env.VITE_API_URL?.replace(/\/$/, "");
 export async function request<T>(path: string, data?: unknown): Promise<T> {
   const embedded = (
     globalThis as typeof globalThis & { fixtures?: Record<string, T> }

@@ -12,3 +12,4 @@ test-results/
 SolarSite.html
 .ruff_cache/
 SolarSite-source.zip
+.vercel/

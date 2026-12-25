@@ -2,6 +2,7 @@ import os, asyncio, httpx, sqlite3, time, json, math
 from contextlib import closing
 from .analytics import analyse, days, mean, VERSION, THRESHOLD
 
+CACHE_PATH = "/tmp/history.sqlite" if os.getenv("VERCEL") == "1" else "history.sqlite"
 gate = asyncio.Semaphore(3)
 NASA = "https://power.larc.nasa.gov/api/temporal/daily/point"
 ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
@@ -55,7 +56,7 @@ async def history(site):
         ],
         sort_keys=True,
     )
-    with closing(sqlite3.connect("history.sqlite")) as db:
+    with closing(sqlite3.connect(CACHE_PATH)) as db:
         db.execute(
             "create table if not exists results(id text primary key,t real,data text)"
         )
@@ -132,7 +133,7 @@ async def history(site):
     report = analyse(site, records, "NASA POWER + Open-Meteo ERA5 · UTC", elevation)
     report["provenance"]["rawUnit"] = unit
     if not report["provenance"]["missing"]:
-        with closing(sqlite3.connect("history.sqlite")) as db:
+        with closing(sqlite3.connect(CACHE_PATH)) as db:
             db.execute("delete from results where t<?", (time.time() - 86400,))
             db.execute(
                 "insert or replace into results values(?,?,?)",

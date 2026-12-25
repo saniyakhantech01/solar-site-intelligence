@@ -38,4 +38,6 @@ for i, (name, state, lat, lon, base, wet) in enumerate(
         )
     )
     (out / (name + ".json")).write_text(json.dumps(rows, separators=(",", ":")))
-(out / "demo.json").write_text(json.dumps(sites, separators=(",", ":")))
+payload = json.dumps(sites, separators=(",", ":"))
+(out / "demo.json").write_text(payload)
+(pathlib.Path(__file__).parent / "app/demo.json").write_text(payload)

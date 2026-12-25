@@ -18,6 +18,12 @@ jobs:
           node-version: 24
       - run: npm ci && npm run build && npm run check && npm run standalone
         working-directory: frontend
+      - name: Verify Vercel services build and shared demo data
+        run: |
+          cmp backend/app/demo.json frontend/public/demo.json
+          cd frontend
+          npm run build -- --mode services
+          grep -q '/api/v1' dist/assets/*.js
       - run: npx playwright install --with-deps chromium && npm test
         working-directory: frontend
       - uses: actions/upload-artifact@v4
