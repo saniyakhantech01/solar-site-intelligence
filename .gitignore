@@ -1,0 +1,14 @@
+.venv/
+.env
+.env.local
+node_modules/
+dist/
+*.sqlite*
+__pycache__/
+.pytest_cache/
+test-results/
+*.joblib
+.checks/
+SolarSite.html
+.ruff_cache/
+SolarSite-source.zip

@@ -1,0 +1,65 @@
+{
+  "version": "day-ahead-1",
+  "source": "Synthetic Jaisalmer (seed 0)",
+  "unit": "kWh/m\u00b2/day",
+  "features": ["sin", "cos", "lag1", "lag7", "lag365", "mean7", "mean30"],
+  "periods": {
+    "train": ["2016-12-31", "2022-12-31"],
+    "validation": ["2023-01-01", "2024-07-01"],
+    "test": ["2024-07-02", "2025-12-31"]
+  },
+  "validation": {
+    "Monthly baseline": {
+      "MAE": 0.4792,
+      "RMSE": 0.6106,
+      "R2": 0.5185
+    },
+    "Seasonal naive": {
+      "MAE": 0.7036,
+      "RMSE": 0.8794,
+      "R2": 0.0014
+    },
+    "Linear": {
+      "MAE": 0.5029,
+      "RMSE": 0.6279,
+      "R2": 0.4908
+    },
+    "Forest": {
+      "MAE": 0.5004,
+      "RMSE": 0.6343,
+      "R2": 0.4804
+    },
+    "Boost": {
+      "MAE": 0.492,
+      "RMSE": 0.6207,
+      "R2": 0.5025
+    }
+  },
+  "test": {
+    "Monthly baseline": {
+      "MAE": 0.5012,
+      "RMSE": 0.6287,
+      "R2": 0.5055
+    },
+    "Seasonal naive": {
+      "MAE": 0.6836,
+      "RMSE": 0.8574,
+      "R2": 0.08
+    },
+    "Linear": {
+      "MAE": 0.5133,
+      "RMSE": 0.6501,
+      "R2": 0.4712
+    },
+    "Forest": {
+      "MAE": 0.5194,
+      "RMSE": 0.6495,
+      "R2": 0.4721
+    },
+    "Boost": {
+      "MAE": 0.5198,
+      "RMSE": 0.651,
+      "R2": 0.4698
+    }
+  }
+}

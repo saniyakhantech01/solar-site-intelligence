@@ -1,0 +1,11 @@
+*
+!backend
+backend/*
+!backend/requirements.txt
+!backend/app
+!frontend
+frontend/*
+!frontend/public
+frontend/public/*
+!frontend/public/demo.json
+**/__pycache__
