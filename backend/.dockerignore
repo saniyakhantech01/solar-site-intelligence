@@ -1,0 +1,7 @@
+.venv
+.env*
+*.joblib
+*.sqlite*
+**/__pycache__
+.pytest_cache
+tests
