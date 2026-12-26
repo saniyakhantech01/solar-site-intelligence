@@ -39,9 +39,16 @@ def cv(values):
     return pstdev(values) / mean(values) if mean(values) > 0 else None
 
 
+SCALES = [(1200, 2300), (0.12, 0), (0.45, 0), (40, 20)]
+
+
+def configured_weights():
+    return json.loads(os.getenv("WEIGHTS", "[0.6,0.2,0.1,0.1]"))
+
+
 def score(metrics, weights=None):
     if weights is None:
-        weights = json.loads(os.getenv("WEIGHTS", "[0.6,0.2,0.1,0.1]"))
+        weights = configured_weights()
     if (
         len(weights) != 4
         or any(not 0 <= w <= 1 for w in weights)
@@ -53,7 +60,7 @@ def score(metrics, weights=None):
         FACTORS,
         metrics,
         weights,
-        [(1200, 2300), (0.12, 0), (0.45, 0), (40, 20)],
+        SCALES,
         strict=True,
     ):
         if x is not None and not isfinite(x):

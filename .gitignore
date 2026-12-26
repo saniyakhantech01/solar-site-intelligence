@@ -13,3 +13,4 @@ SolarSite.html
 .ruff_cache/
 SolarSite-source.zip
 .vercel/
+backend/history.json

@@ -10,7 +10,6 @@
     "test": "playwright test",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "standalone": "node standalone.mjs",
     "check": "node check.mjs"
   },
   "keywords": [],

@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { MapPin, SlidersHorizontal } from "lucide-react";
 import {
   request,
+  generation,
   fmt,
   id,
   point,
@@ -77,29 +78,23 @@ export default function Explore({
     .filter(
       (s) =>
         (!min || (s.score ?? -1) >= min) &&
-        (live
-          ? s.start === p.start && s.end === p.end
-          : (s.name + " " + s.state).toLowerCase().includes(q.toLowerCase())),
+        s.start === p.start &&
+        s.end === p.end,
     )
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
   const selected = sites.find((s) => id(s) === id(p));
-  useEffect(() => {
-    if (!live && list.length && !list.some((s) => id(s) === id(p)))
-      pick(list[0]);
-  }, [q, min]);
   const filters = (
     <aside>
       <h3>Location search</h3>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (live) results.mutate();
-          else if (list.length) pick(list[0]);
+          results.mutate();
         }}
       >
         <input
           aria-label="Search location"
-          placeholder={live ? "Search city" : "City or state"}
+          placeholder="Search city"
           value={q}
           onChange={(e) => search(e.target.value)}
         />
@@ -220,7 +215,7 @@ export default function Explore({
           </dialog>
         )}
         <Suspense fallback={<div className="loading" />}>
-          <Map sites={list} p={p} live={live} pick={pick} />
+          <Map sites={list} p={p} radius={radius} kw={kw} pick={pick} />
         </Suspense>
         <aside>
           <MapPin />
@@ -233,19 +228,32 @@ export default function Explore({
               <strong className="big">{fmt(selected.score)}</strong>
               <p>{category(selected.score)} solar resource</p>
               <b>{fmt(selected.summary.daily)} kWh/m²/day</b>
+              <p>
+                {fmt(generation(kw / 1000, selected.summary.ghi, 0.8))} MWh/year
+                · {fmt(kw)} kWp at 80% PR
+              </p>
+              <p>
+                {fmt(selected.provenance.coverage.ghi, 4)}% GHI coverage ·
+                elevation {fmt(selected.elevation)} m
+              </p>
+              <button
+                onClick={() => {
+                  add([selected]);
+                  location.hash = "finance";
+                }}
+              >
+                Estimate costs →
+              </button>
             </>
           )}
           <p>
-            {live
-              ? "Click the map or enter coordinates."
-              : "Demo · select one of five synthetic sites."}
+            Click the map or enter coordinates. The dashed ring marks the
+            sampling radius.{" "}
           </p>
           <button
             className="primary"
-            disabled={run.isPending || kw <= 0 || (!live && !list.length)}
-            onClick={() =>
-              live ? run.mutate(false) : selected && select(selected)
-            }
+            disabled={run.isPending || kw <= 0}
+            onClick={() => run.mutate(false)}
           >
             {run.isPending ? "Retrieving history…" : "Analyse location"}
           </button>
@@ -253,7 +261,10 @@ export default function Explore({
           <a href="#compare">Compare locations →</a>
         </aside>
       </div>
-      <h2>Ranked candidates · {list.length}</h2>
+      <div className="row">
+        <h2>Ranked candidates · {list.length}</h2>
+        <a href="#screen">Screen against project targets →</a>
+      </div>
       {!list.length && <p>No matches for these filters.</p>}
       {list.map((s, i) => (
         <div className="rank row" key={id(s)}>

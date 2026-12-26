@@ -1,6 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 import { Maximize } from "lucide-react";
 import { type Site, type Point, fmt } from "./domain";
+const layers: Record<
+  string,
+  {
+    read: (s: Site) => number | null;
+    unit: string;
+    cut: number;
+    lower?: boolean;
+  }
+> = {
+  Score: { read: (s) => s.score, unit: "points", cut: 70 },
+  "Daily GHI": { read: (s) => s.summary.daily, unit: "kWh/m²/day", cut: 5 },
+  "Annual GHI": { read: (s) => s.summary.ghi, unit: "kWh/m²/year", cut: 1800 },
+  Sunshine: { read: (s) => s.summary.sun, unit: "h/year", cut: 2000 },
+  "Annual variation": {
+    read: (s) => (s.parts[1].value == null ? null : s.parts[1].value * 100),
+    unit: "% CV",
+    cut: 5,
+    lower: true,
+  },
+  "Cloud cover": {
+    read: (s) => s.summary.cloud,
+    unit: "%",
+    cut: 40,
+    lower: true,
+  },
+  Coverage: { read: (s) => s.provenance.coverage.ghi, unit: "% GHI", cut: 100 },
+};
 type Layer = {
   addTo: (map: MapView) => Layer;
   on: (event: string, fn: () => void) => Layer;
@@ -8,6 +35,8 @@ type Layer = {
 };
 type Pair = [number, number];
 type MapView = {
+  fitBounds: (coords: Pair[], options: object) => void;
+  getZoom: () => number;
   setView: (xy: Pair, z: number) => MapView;
   on: (
     e: string,
@@ -20,6 +49,7 @@ type MapView = {
 type Leaf = {
   map: (el: HTMLElement) => MapView;
   tileLayer: (url: string, opt: object) => Layer;
+  circle: (xy: Pair, opt: object) => Layer;
   circleMarker: (xy: Pair, opt: object) => Layer;
 };
 declare global {
@@ -47,12 +77,14 @@ export default function Map({
   sites,
   p,
   pick,
-  live,
+  radius,
+  kw,
 }: {
   sites: Site[];
   p: Point;
   pick: (s: Point) => void;
-  live: boolean;
+  radius: number;
+  kw: number;
 }) {
   const el = useRef<HTMLDivElement>(null),
     fn = useRef(pick),
@@ -80,13 +112,12 @@ export default function Map({
         observer.observe(el.current!);
         cleanup = () => observer.disconnect();
         view.on("click", ({ latlng }) => {
-          if (live)
-            fn.current({
-              ...current.current,
-              name: "Selected point",
-              lat: +latlng.lat.toFixed(5),
-              lon: +latlng.lng.toFixed(5),
-            });
+          fn.current({
+            ...current.current,
+            name: "Selected point",
+            lat: +latlng.lat.toFixed(5),
+            lon: +(((((latlng.lng + 180) % 360) + 360) % 360) - 180).toFixed(5),
+          });
         });
         set(view);
       })
@@ -97,21 +128,56 @@ export default function Map({
       active = false;
       view?.remove();
     };
-  }, [live]);
+  }, []);
+  useEffect(() => {
+    if (!map) return;
+    if (
+      radius > 0 &&
+      radius <= 500 &&
+      Math.abs(p.lat) <= 90 &&
+      Math.abs(p.lon) <= 180
+    ) {
+      const ring = window
+        .L!.circle([p.lat, p.lon], {
+          radius: radius * 1000,
+          interactive: false,
+          fillOpacity: 0.05,
+          color: "#17654c",
+          weight: 2,
+          dashArray: "6 5",
+        })
+        .addTo(map);
+      return () => map.removeLayer(ring);
+    }
+  }, [map, p.lat, p.lon, radius]);
   useEffect(() => {
     if (!map) return;
     const all: Point[] =
       Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 ? [...sites, p] : sites;
     const markers = all.map((s, i) => {
-      const value =
-        i === sites.length
-          ? null
-          : layer === "Score"
-            ? sites[i].score
-            : sites[i].summary.daily;
+      const metric = layers[layer];
+      const value = i === sites.length ? null : metric.read(sites[i]);
       const text = document.createElement("span");
       text.textContent =
-        s.name + (i === sites.length ? " · Selected" : " · " + fmt(value));
+        s.name +
+        (i === sites.length
+          ? " · Selected"
+          : " · " + fmt(value) + " " + metric.unit);
+      if (i < sites.length) {
+        const site = sites[i];
+        text.textContent +=
+          " · " +
+          s.lat.toFixed(4) +
+          ", " +
+          s.lon.toFixed(4) +
+          " · " +
+          fmt(
+            site.summary.ghi == null || kw <= 0
+              ? null
+              : (site.summary.ghi * kw * 0.8) / 1000,
+          ) +
+          " MWh/y at PR 0.80";
+      }
       return window
         .L!.circleMarker([s.lat, s.lon], {
           radius: i === sites.length ? 16 : 10,
@@ -121,7 +187,7 @@ export default function Map({
           fillColor:
             value == null
               ? "gray"
-              : value >= (layer === "Score" ? 70 : 5)
+              : (metric.lower ? value <= metric.cut : value >= metric.cut)
                 ? "#11845d"
                 : "#f4b942",
           interactive: i !== sites.length,
@@ -131,10 +197,10 @@ export default function Map({
         .on("click", () => fn.current(s));
     });
     return () => markers.forEach((m) => map.removeLayer(m));
-  }, [map, sites, p, layer]);
+  }, [map, sites, p, layer, kw]);
   useEffect(() => {
     if (map && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180)
-      map.setView([p.lat, p.lon], 5);
+      map.setView([p.lat, p.lon], map.getZoom());
   }, [map, p.lat, p.lon]);
   const extent = (field: "lat" | "lon") => {
     const vals = sites.map((s) => s[field]);
@@ -165,7 +231,7 @@ export default function Map({
               }}
               onClick={() => pick(s)}
             >
-              {s.name} · {fmt(layer === "Score" ? s.score : s.summary.daily)}
+              {s.name} · {fmt(layers[layer].read(s))}
             </button>
           ))}
         </div>
@@ -176,12 +242,38 @@ export default function Map({
           value={layer}
           onChange={(e) => change(e.target.value)}
         >
-          <option>Score</option>
-          <option>Daily GHI</option>
+          {Object.keys(layers).map((k) => (
+            <option key={k}>{k}</option>
+          ))}
         </select>{" "}
-        Green ≥ {layer === "Score" ? "70" : "5 kWh/m²"} · Amber below · Gray
-        missing · {live ? "1° solar grid" : "Synthetic points"}
+        Green {layers[layer].lower ? "≤" : "≥"} {layers[layer].cut}{" "}
+        {layers[layer].unit} · Amber outside · Gray missing · Display thresholds
+        only ·{" "}
+        {["Cloud cover", "Sunshine"].includes(layer)
+          ? "ERA5 0.25°"
+          : "Solar grid 1°"}
       </div>
+      {map && (
+        <div className="mapactions">
+          <button
+            disabled={!sites.length}
+            onClick={() =>
+              map.fitBounds(
+                sites.map((s) => [s.lat, s.lon]),
+                { padding: [40, 60], maxZoom: 12 },
+              )
+            }
+          >
+            Fit sites
+          </button>
+          <button
+            disabled={Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180}
+            onClick={() => map.setView([p.lat, p.lon], 13)}
+          >
+            Zoom to point
+          </button>
+        </div>
+      )}
       {document.fullscreenEnabled && (
         <button
           className="expand"

@@ -1,13 +1,11 @@
-// Services rewrites preserve /api. This code executes in a public browser.
-export const api =
-  import.meta.env.MODE === "services"
-    ? "/api/v1"
-    : import.meta.env.VITE_API_URL?.replace(/\/$/, "");
+// All browser requests use public URLs. An explicit Render base overrides same-origin routing.
+const configured = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, "");
+export const api = configured
+  ? configured.endsWith("/api/v1")
+    ? configured
+    : configured + "/api/v1"
+  : "/api/v1";
 export async function request<T>(path: string, data?: unknown): Promise<T> {
-  const embedded = (
-    globalThis as typeof globalThis & { fixtures?: Record<string, T> }
-  ).fixtures;
-  if (embedded?.[path]) return embedded[path];
   const res = await fetch(path.startsWith("/") ? path : api + "/" + path, {
     signal: AbortSignal.timeout(100000),
     ...(data
@@ -25,6 +23,10 @@ export async function request<T>(path: string, data?: unknown): Promise<T> {
         : res.status === 429
           ? "Busy. Try again in one minute."
           : "Data unavailable. Check connection and try again.",
+    );
+  if (!res.headers.get("content-type")?.includes("json"))
+    throw Error(
+      "Expected a JSON response. Check the API base URL and deployment routing.",
     );
   return res.json();
 }
@@ -49,6 +51,14 @@ export type Point = {
   end: number;
 };
 export type Site = Point & {
+  exposure?: {
+    days: number;
+    lowDays: number | null;
+    longestLowRun: number | null;
+    wetDays: number | null;
+    hotDays: number | null;
+    overcastDays: number | null;
+  };
   state?: string;
   score: number | null;
   elevation: number | null;
@@ -98,24 +108,63 @@ export const category = (s: number | null) =>
           : s >= 40
             ? "Limited"
             : "Low";
-export function csv(rows: Row[]) {
+export function downloadCsv(
+  filename: string,
+  header: string[],
+  data: (string | number | null)[][],
+) {
+  const csv = [header, ...data]
+    .map((r) =>
+      r
+        .map((v) => {
+          const text = String(v ?? "");
+          return (
+            '"' +
+            (typeof v === "string" && /^\s*[=+@-]/.test(text) ? "'" : "") +
+            text.replaceAll('"', '""') +
+            '"'
+          );
+        })
+        .join(","),
+    )
+    .join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
-    new Blob(
-      [
-        [
-          ["Period", ...Object.values(labels)],
-          ...rows.map((r) => [r.period, ...keys.map((k) => r[k])]),
-        ]
-          .map((r) => r.join(","))
-          .join("\n"),
-      ],
-      { type: "text/csv" },
-    ),
+    new Blob(["\uFEFF" + csv], { type: "text/csv" }),
   );
-  a.download = "solarsite-history.csv";
+  a.download = filename;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+export function csv(rows: Row[], site: Site, view: string) {
+  const p = site.provenance;
+  downloadCsv(
+    "solarsite-history.csv",
+    [
+      "Location",
+      "Latitude",
+      "Longitude",
+      "Provider",
+      "Report timestamp",
+      "Start year",
+      "End year",
+      "View",
+      "Period",
+      ...Object.values(labels),
+    ],
+    rows.map((r) => [
+      site.name,
+      site.lat,
+      site.lon,
+      p.provider,
+      p.timestamp,
+      site.start,
+      site.end,
+      view,
+      r.period,
+      ...keys.map((k) => r[k]),
+    ]),
+  );
 }
 export const generation = (kw: number, h: number | null, pr: number) =>
   h == null || kw <= 0 || pr <= 0 || pr > 1 ? null : kw * h * pr;

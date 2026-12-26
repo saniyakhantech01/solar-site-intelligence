@@ -16,20 +16,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci && npm run build && npm run check && npm run standalone
+      - run: npm ci && npm run build && npm run check
         working-directory: frontend
-      - name: Verify Vercel services build and shared demo data
+      - name: Verify Vercel services build
         run: |
-          cmp backend/app/demo.json frontend/public/demo.json
           cd frontend
           npm run build -- --mode services
           grep -q '/api/v1' dist/assets/*.js
       - run: npx playwright install --with-deps chromium && npm test
         working-directory: frontend
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: demo
-          path: |
-            SolarSite.html
-            screenshots

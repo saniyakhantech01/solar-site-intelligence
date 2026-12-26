@@ -1,5 +1,6 @@
+import { LiveHome, Footer, Screen } from "./Workspace";
 import { useState, useEffect, lazy, Suspense } from "react";
-import metrics from "./benchmark.json";
+const Finance = lazy(() => import("./Finance"));
 import { get, put, readSaved } from "./Storage";
 import { createRoot } from "react-dom/client";
 import {
@@ -7,19 +8,8 @@ import {
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import {
-  Sun,
-  Moon,
-  Bookmark,
-  ArrowUpRight,
-  ArrowRight,
-  MapPinned,
-  ChartNoAxesCombined,
-  Scale,
-  Menu,
-  X,
-} from "lucide-react";
-import { api, fmt, id, request, type Site, type Point } from "./domain";
+import { Sun, Moon, Bookmark, Menu, X } from "lucide-react";
+import { fmt, id, request, type Site, type Point } from "./domain";
 const Calculator = lazy(() =>
   import("./Analytics").then((m) => ({ default: m.Calculator })),
 );
@@ -29,124 +19,23 @@ const Report = lazy(() =>
 const Compare = lazy(() =>
   import("./Analytics").then((m) => ({ default: m.Compare })),
 );
-const Chart = lazy(() => import("./Chart"));
+
 import "@fontsource-variable/inter";
 import "./style.css";
 const Explore = lazy(() => import("./Explore"));
 const repo =
   import.meta.env.VITE_REPO_URL ||
-  "https://github.com/search?q=solar-site-intelligence&type=repositories";
+  "https://github.com/saniyakhantech01/solar-site-intelligence";
 const links = {
   home: "Home",
   map: "Explore Map",
-  compare: "Compare Locations",
-  calculator: "Energy Calculator",
+  screen: "Screen",
+  compare: "Compare",
+  calculator: "Energy",
+  finance: "Economics",
   method: "Methodology",
   about: "About",
 };
-function Home({ sites, demo }: { sites: Site[]; demo: (s: Site) => void }) {
-  const [index, set] = useState(0),
-    s = sites[index];
-  return (
-    <>
-      <section className="hero">
-        <div className="copy">
-          <small>
-            <i /> SOLAR RESOURCE ATLAS　/　INDIA
-          </small>
-          <h1>
-            Find better locations for <em>solar energy.</em>
-          </h1>
-          <p>
-            Explore historical sunlight, compare potential sites and estimate
-            solar farm output across India.
-          </p>
-          <div className="actions">
-            <a className="primary" href="#map">
-              Explore Map <ArrowUpRight />
-            </a>
-            <button onClick={() => demo(s)}>
-              Try Demo <ArrowRight />
-            </button>
-          </div>
-        </div>
-        <div className="photo">
-          <span>
-            01　/　FIELD VIEW　 ·　{" "}
-            <a href="https://www.pexels.com/photo/15751124/">M. Stebnicki ↗</a>
-          </span>
-        </div>
-      </section>
-      <div className="row heading">
-        <div>
-          <small>01　 /　 WORKSPACE PREVIEW</small>
-          <h2>Solar resource explorer</h2>
-        </div>
-        <a href="#compare">Compare locations →</a>
-      </div>
-      <div className="preview card">
-        <div>
-          <small>SYNTHETIC DEMO　 ·　 2016–2025</small>
-          <select
-            aria-label="Preview location"
-            value={index}
-            onChange={(e) => set(+e.target.value)}
-          >
-            {sites.map((s, i) => (
-              <option key={i} value={i}>
-                {s.name}, {s.state}
-              </option>
-            ))}
-          </select>
-          <strong className="big">
-            {fmt(s.score)} <small>/ 100</small>
-          </strong>
-          <p>Solar resource score</p>
-          <button onClick={() => demo(s)}>Inspect evidence →</button>
-        </div>
-        <div>
-          <b>Monthly irradiation · kWh/m²</b>
-          <Suspense fallback={<div className="loading" />}>
-            <Chart
-              rows={s.typical.map((m) => ({ period: m.period, value: m.ghi }))}
-              label="GHI"
-            />
-          </Suspense>
-        </div>
-      </div>
-      <div className="heading">
-        <small>02　 /　 METHOD</small>
-        <h2>From a map pin to a shortlist</h2>
-      </div>
-      <div className="steps">
-        {[MapPinned, ChartNoAxesCombined, Scale].map((Icon, i) => (
-          <section key={i}>
-            <Icon />
-            <h3>
-              {
-                [
-                  "Choose a location",
-                  "Inspect the record",
-                  "Compare candidates",
-                ][i]
-              }
-            </h3>
-            <p>
-              {
-                [
-                  "Search a city or sample the area around a coordinate in live mode.",
-                  "Review up to ten years of irradiation, seasonal variation and missing records.",
-                  "Apply a shared capacity and performance ratio, then export your findings.",
-                ][i]
-              }
-            </p>
-          </section>
-        ))}
-      </div>
-      <a href="#method">Read the scoring methodology →</a>
-    </>
-  );
-}
 function Saved({
   sites,
   select,
@@ -197,7 +86,19 @@ function Saved({
     </>
   );
 }
-function Info({ about }: { about: boolean }) {
+function Info({ about, live }: { about: boolean; live: boolean }) {
+  const { data: method, error } = useQuery({
+    queryKey: ["method"],
+    enabled: live && !about,
+    queryFn: () =>
+      request<{
+        version: string;
+        factors: string[];
+        weights: number[];
+        scales: number[][];
+        sunnyHours: number;
+      }>("methodology"),
+  });
   return (
     <section className="card info">
       {about ? (
@@ -214,19 +115,53 @@ function Info({ about }: { about: boolean }) {
       ) : (
         <>
           <h1>Methodology</h1>
-          <h2>Resource score · v1.0</h2>
+          <h2>Resource score · {method?.version ?? "default v1.0"}</h2>
           <p>
             Linear scales, clipped at 0 and 100. Default heuristic weights are
             project choices. Missing required inputs prevent a total.
           </p>
-          {[
-            "60% · Annual horizontal irradiation from 1,200 to 2,300 kWh/m²",
-            "20% · Annual variation from 12% to 0% (two years minimum)",
-            "10% · Variation across monthly daily averages from 45% to 0%",
-            "10% · Mean air temperature from 40 to 20 °C, a coarse operating proxy",
-          ].map((t) => (
-            <p key={t}>{t}</p>
-          ))}
+          {error && (
+            <p role="alert">
+              Active methodology unavailable. Showing default settings.
+            </p>
+          )}
+          {method?.weights ? (
+            <>
+              <p>Sunny day threshold · {method.sunnyHours} h</p>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th>Weight</th>
+                      <th>Zero points</th>
+                      <th>Full points</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {method.factors.map((f, i) => (
+                      <tr key={f}>
+                        <td>
+                          {f} ·{" "}
+                          {["kWh/m²/year", "fraction", "fraction", "°C"][i]}
+                        </td>
+                        <td>{fmt(100 * method.weights[i])}%</td>
+                        <td>{method.scales[i][0]}</td>
+                        <td>{method.scales[i][1]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            [
+              "60% · Annual horizontal irradiation from 1,200 to 2,300 kWh/m²",
+              "20% · Annual variation from 12% to 0% (two years minimum)",
+              "10% · Variation across monthly daily averages from 45% to 0%",
+              "10% · Mean air temperature from 40 to 20 °C, a coarse operating proxy",
+            ].map((t) => <p key={t}>{t}</p>)
+          )}
           <p>
             Variation = population standard deviation divided by mean. Score
             bands start at 0 low, 40 limited, 55 moderate, 70 strong and 85 very
@@ -242,56 +177,23 @@ function Info({ about }: { about: boolean }) {
             Live mode uses daily UTC POWER solar data and ERA5 weather. A
             missing day invalidates that metric’s affected totals. We group
             radius samples into approximate 1° cells. Nearby points may share
-            underlying observations. Synthetic fixtures cannot establish real
-            site quality.
+            underlying observations.
           </p>
-          <h2>Forecasting experiment</h2>
-          <p>
-            {metrics.source} · one-day-ahead test,{" "}
-            {metrics.periods.test.join(" to ")}. Errors in kWh/m²/day. Synthetic
-            results cannot measure real-world accuracy.
-          </p>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Model</th>
-                  <th>MAE</th>
-                  <th>RMSE</th>
-                  <th>R²</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(metrics.test).map(([model, v]) => (
-                  <tr key={model}>
-                    <td>{model}</td>
-                    <td>{v.MAE}</td>
-                    <td>{v.RMSE}</td>
-                    <td>{v.R2}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </>
       )}
     </section>
   );
 }
 function App() {
+  const live = true;
   const [page, go] = useState(location.hash.slice(1) || "home"),
     [menu, toggle] = useState(false),
     [dark, theme] = useState(get("theme") === "dark"),
-    [live, mode] = useState(!!api && get("mode") !== "demo"),
     [kw, capacity] = useState(1000),
     [reports, set] = useState<Site[]>([]),
     [active, focus] = useState<Site>();
   const [saved, store] = useState<Site[]>(readSaved),
     [persistent, persist] = useState(true);
-  const { data, error } = useQuery({
-    queryKey: ["demo"],
-    queryFn: () => request<Site[]>("/demo.json"),
-  });
   useEffect(() => {
     const route = () => {
       go(location.hash.slice(1) || "home");
@@ -308,17 +210,13 @@ function App() {
   useEffect(() => {
     persist(put("sites", JSON.stringify(saved)));
   }, [saved]);
-  if (error) return <p role="alert">{error.message}</p>;
-  if (!data)
-    return (
-      <div className="loading" role="status">
-        Loading atlas…
-      </div>
-    );
   const visible = saved.filter(
-    (s) => s.provenance.provider.startsWith("Synthetic") !== live,
+    (s) => !s.provenance.provider.startsWith("Synthetic"),
   );
-  const sites = live ? reports : data;
+  const sites = [
+    ...reports,
+    ...visible.filter((v) => !reports.some((r) => id(r) === id(v))),
+  ];
   const s = active ?? sites[0];
   const last = new Date().getFullYear() - 1;
   const start: Point = s ?? {
@@ -339,12 +237,6 @@ function App() {
     if (live && !site.provenance.provider.startsWith("Synthetic")) add([site]);
     focus(site);
     location.hash = "report";
-  }
-  function switchMode(v: boolean) {
-    put("mode", v ? "live" : "demo");
-    mode(v);
-    focus(undefined);
-    toggle(false);
   }
   const isSaved = (x: Site) => visible.some((a) => id(a) === id(x));
   const save = (x: Site) =>
@@ -375,14 +267,6 @@ function App() {
             <a href={repo}>GitHub ↗</a>
           </nav>
           <div className="actions">
-            <button
-              className="mode"
-              disabled={!api}
-              onClick={() => switchMode(!live)}
-            >
-              {live ? "Live" : "Demo"}
-              {api ? " ⇄" : ""}
-            </button>
             <a aria-label="Saved sites" href="#saved">
               <Bookmark />
             </a>
@@ -406,34 +290,36 @@ function App() {
             Browser storage unavailable. Changes last only for this session.
           </p>
         )}
-        {!live && page !== "home" && (
-          <small className="notice">
-            SYNTHETIC DEMO　 /　 FICTIONAL MEASUREMENTS
-          </small>
-        )}
-        {["report", "calculator"].includes(page) && sites.length > 0 && (
-          <select
-            className="site"
-            aria-label="Location"
-            value={id(s)}
-            onChange={(e) => focus(sites.find((a) => id(a) === e.target.value))}
-          >
-            {sites.map((a) => (
-              <option key={id(a)} value={id(a)}>
-                {a.name} · {a.start}–{a.end}
-              </option>
-            ))}
-          </select>
-        )}
+        {["report", "calculator", "screen", "finance"].includes(page) &&
+          sites.length > 0 && (
+            <select
+              className="site"
+              aria-label="Location"
+              value={id(s)}
+              onChange={(e) =>
+                focus(sites.find((a) => id(a) === e.target.value))
+              }
+            >
+              {sites.map((a) => (
+                <option key={id(a)} value={id(a)}>
+                  {a.name} · {a.start}–{a.end}
+                </option>
+              ))}
+            </select>
+          )}
         <Suspense fallback={<div className="loading" />}>
-          {page === "home" ? (
-            <Home
-              sites={data}
-              demo={(a) => {
-                switchMode(false);
-                select(a);
-              }}
+          {page === "screen" ? (
+            <Screen
+              initial={start}
+              {...{ sites, kw, select, capacity, add, live }}
             />
+          ) : page === "home" && live ? (
+            <LiveHome
+              initial={start}
+              {...{ sites, kw, select, capacity, add }}
+            />
+          ) : page === "finance" ? (
+            <Finance key={id(start)} site={s} kw={kw} capacity={capacity} />
           ) : page === "map" ? (
             <Explore
               key={String(live)}
@@ -457,6 +343,7 @@ function App() {
                     a.start === start.start &&
                     a.end === start.end &&
                     a.provenance.version === s.provenance.version &&
+                    a.provenance.threshold === s.provenance.threshold &&
                     a.parts.every((p, i) => p.weight === s.parts[i].weight),
                 )
                 .sort(
@@ -466,27 +353,17 @@ function App() {
               {...{ kw, live, select }}
             />
           ) : page === "calculator" ? (
-            <Calculator key={id(start) + live} {...{ s, kw, capacity }} />
+            <Calculator key={id(start) + live} {...{ s, kw, capacity, live }} />
           ) : page === "saved" ? (
             <Saved sites={visible} select={select} remove={save} />
           ) : page === "about" || page === "method" ? (
-            <Info about={page === "about"} />
+            <Info live={live} about={page === "about"} />
           ) : (
             <a href="#map">Select a location →</a>
           )}
         </Suspense>
       </main>
-      <footer>
-        <b>SolarSite Intelligence　 /　 Saniya Khan</b>
-        <p>
-          Educational screening only. Verify site conditions independently
-          before engineering or investment decisions.
-        </p>
-        <a href="https://power.larc.nasa.gov/docs/">NASA POWER</a>　
-        <a href="https://open-meteo.com/">Open-Meteo</a>　
-        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>　
-        <a href={repo}>GitHub ↗</a>
-      </footer>
+      <Footer live={live} count={visible.length} repo={repo} />
     </>
   );
 }

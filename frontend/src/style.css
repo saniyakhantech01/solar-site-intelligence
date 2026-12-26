@@ -645,3 +645,370 @@ aside button {
 .desktopFilters aside {
   height: 100%;
 }
+.livehero .copy {
+  padding-top: 38px;
+  padding-bottom: 38px;
+}
+.livehero h1 {
+  font-size: clamp(2.65rem, 4.35vw, 5rem);
+}
+.livehero .actions a,
+.livehero label {
+  color: #edf7ef;
+}
+.livehero .actions a,
+.sitefoot h3,
+.card small:has(svg) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.livehero .actions button {
+  padding: 8px 12px;
+  font-size: 0.88rem;
+}
+.finder {
+  display: flex;
+  max-width: 510px;
+  background: var(--card);
+  padding: 5px;
+  border-radius: 14px;
+  gap: 5px;
+}
+.finder input:not([type="checkbox"]) {
+  border: none;
+  min-width: 0;
+  font-size: 1rem;
+}
+.finder button.primary {
+  padding: 11px 15px;
+}
+.places {
+  display: grid;
+  max-height: 195px;
+  overflow: auto;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.places button {
+  justify-content: start;
+  text-align: left;
+  font-size: 0.9rem;
+}
+.proposal {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr auto;
+  gap: 21px;
+  align-items: center;
+}
+.proposal h2,
+.weather h2,
+.screening h2 {
+  margin: 7px 0;
+}
+.proposal select {
+  width: 100%;
+  margin-top: 6px;
+}
+.criteria {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  padding: 5px 16px;
+  background: var(--bg);
+  border-radius: 14px;
+}
+.screening td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.screening .pass {
+  color: var(--accent);
+  font-weight: 700;
+}
+.outlook {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 20px 0;
+  font-size: 0.81rem;
+  text-align: center;
+}
+.outlook > div {
+  display: grid;
+  gap: 6px;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 12px 0;
+}
+.outlook span {
+  color: var(--muted);
+}
+.sunwell {
+  display: flex;
+  align-items: end;
+  height: 94px;
+  margin: 0 auto;
+  width: 42%;
+  max-width: 42px;
+}
+.sunwell > div {
+  width: 100%;
+  background: var(--gold);
+  border-radius: 5px 5px 0 0;
+}
+.relief {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.relief > div {
+  text-align: center;
+  padding: 14px 0;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.relief > div:nth-child(13) {
+  outline: 2px solid var(--accent);
+}
+.stress {
+  padding: 10px 0;
+}
+.stress progress {
+  width: 100%;
+  accent-color: var(--bar);
+  height: 10px;
+}
+.sitefoot {
+  width: 100%;
+  padding: 50px max(4vw, calc((100% - 1400px) / 2));
+  background: #12372e;
+  color: white;
+}
+.footgrid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 36px;
+  margin-bottom: 34px;
+}
+.sitefoot a,
+.sitefoot p {
+  color: #d4e6dd;
+  font-weight: 450;
+}
+.footgrid a,
+.footgrid b {
+  display: block;
+  margin-bottom: 10px;
+}
+.footgrid b,
+.sitefoot h3 svg {
+  color: var(--gold);
+}
+.sitefoot h3 {
+  font-size: 1.5rem;
+  margin-top: 0;
+}
+.sitefoot .row {
+  border-top: 1px solid #ffffff33;
+  padding-top: 22px;
+}
+.sitefoot button {
+  padding: 7px 10px;
+}
+@media (max-width: 1320px) {
+  .bar {
+    flex-wrap: wrap;
+    padding: 10px 0;
+  }
+  nav {
+    gap: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .proposal,
+  .footgrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .criteria {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .proposal,
+  .footgrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .outlook {
+    font-size: 0.69rem;
+    gap: 2px;
+  }
+  .relief > div {
+    font-size: 0.72rem;
+  }
+  .livehero .copy {
+    min-width: 0;
+  }
+  .proposal label {
+    margin: 0;
+  }
+  .criteria {
+    gap: 5px;
+  }
+  .sitefoot {
+    padding: 32px 20px;
+  }
+  .footgrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .footgrid > div:first-child,
+  .footgrid > div:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media print {
+  .sitefoot {
+    display: none;
+  }
+}
+.batch {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.batch textarea {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+@media print {
+  .batch {
+    display: none;
+  }
+}
+.resource {
+  margin: 26px 0;
+}
+.resource .metrics strong,
+.metrics strong {
+  font-size: clamp(1.1rem, 1.6vw, 1.7rem);
+  overflow-wrap: anywhere;
+}
+.inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 0 16px;
+}
+.inputs label {
+  min-width: 0;
+}
+.card label select {
+  display: block;
+  margin-top: 8px;
+}
+.seasonbars {
+  margin: 16px 0 34px;
+}
+.seasonbars > div {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
+}
+.seasonbars progress {
+  width: 100%;
+  accent-color: var(--bar);
+  height: 13px;
+}
+.mapactions {
+  display: flex;
+  gap: 5px;
+  position: absolute;
+  top: 10px;
+  left: 54px;
+  z-index: 1000;
+}
+.mapactions button {
+  padding: 8px;
+  font-size: 0.78rem;
+}
+.outlook.selectable {
+  display: flex;
+  overflow: auto;
+  gap: 4px;
+  padding: 3px 0 12px;
+}
+.selectable button {
+  display: grid;
+  min-width: 64px;
+  flex: 1;
+  padding: 8px 2px;
+  gap: 5px;
+  font-size: 0.78rem;
+  background: var(--bg);
+}
+.selectable button[aria-pressed="true"] {
+  border: 2px solid var(--accent);
+  background: var(--card);
+}
+.dayfocus {
+  padding: 18px;
+  background: var(--bg);
+  margin-bottom: 16px;
+  border-radius: 16px;
+}
+.livehero .actions a {
+  border: 1px solid #ffffff66;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+@media (min-width: 1201px) and (max-width: 1450px) {
+  .bar nav {
+    font-size: 0.78rem;
+    gap: 12px;
+  }
+  .bar .brand {
+    font-size: 1.08rem;
+  }
+}
+@media (max-width: 480px) {
+  .mapactions button {
+    font-size: 0.7rem;
+    padding: 6px;
+  }
+  .mapactions {
+    left: 48px;
+  }
+}
+.alertnote {
+  border-left: 4px solid var(--gold);
+  padding: 12px;
+  background: var(--bg);
+}
+@media print {
+  .inputs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .inputs label {
+    margin: 2px;
+  }
+  .card input {
+    padding: 2px;
+  }
+  .card select {
+    display: block;
+  }
+}

@@ -1,6 +1,5 @@
 import os, time, logging, json, asyncio, httpx
 from collections import deque
-from pathlib import Path
 from datetime import date
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator, ConfigDict
 from . import providers as api, assistant, analytics as calc
 from .region import grid
+from . import screening
 
 app = FastAPI(title="SolarSite Intelligence")
 app.add_middleware(
@@ -109,11 +109,16 @@ async def ai():
 @app.get(prefix + "/locations/search")
 async def search(
     q: str = Query(min_length=2, max_length=100),
-    country: str = Query("IN", pattern="^[A-Z]{2}$"),
+    country: str = Query("IN", pattern="^([A-Z]{2}|ALL)$"),
 ):
-    return (await api.fetch(api.GEO, name=q, countryCode=country, count=10)).get(
-        "results", []
-    )
+    return (
+        await api.fetch(
+            api.GEO,
+            name=q,
+            count=10,
+            **({} if country == "ALL" else {"countryCode": country}),
+        )
+    ).get("results", [])
 
 
 @app.get(prefix + "/weather/forecast")
@@ -123,9 +128,11 @@ async def forecast(site: Site = Query()):
         latitude=site.lat,
         longitude=site.lon,
         timezone="auto",
-        current="temperature_2m,cloud_cover",
-        daily="shortwave_radiation_sum,temperature_2m_max",
-        forecast_days=7,
+        current="temperature_2m,cloud_cover,wind_speed_10m,relative_humidity_2m,shortwave_radiation",
+        wind_speed_unit="ms",
+        daily="shortwave_radiation_sum,temperature_2m_max,temperature_2m_min,sunshine_duration,precipitation_sum,wind_speed_10m_max,precipitation_probability_max,sunrise,sunset,uv_index_max",
+        hourly="shortwave_radiation,temperature_2m,cloud_cover",
+        forecast_days=16,
     )
 
 
@@ -136,7 +143,8 @@ async def records(site: Site = Query()):
 
 @app.post(prefix + "/analysis/location")
 async def location(site: Site) -> Report:
-    return Report(**(await api.history(site.model_dump()))[0])
+    report, rows = await api.history(site.model_dump())
+    return Report(**report, exposure=screening.exposure(rows))
 
 
 @app.post(prefix + "/analysis/compare")
@@ -176,14 +184,24 @@ async def chat(c: Chat):
 
 @app.get(prefix + "/methodology")
 def method():
-    return dict(version=calc.VERSION, factors=calc.FACTORS, sunnyHours=calc.THRESHOLD)
+    return dict(
+        version=calc.VERSION,
+        factors=calc.FACTORS,
+        sunnyHours=calc.THRESHOLD,
+        weights=calc.configured_weights(),
+        scales=calc.SCALES,
+    )
 
 
 @app.get(prefix + "/data-sources")
 def sources():
-    return [api.NASA, api.ARCHIVE, api.GEO, api.FORECAST]
+    return [api.NASA, api.ARCHIVE, api.GEO, api.FORECAST, screening.ELEVATION]
 
 
-@app.get(prefix + "/demo/analysis")
-def demo() -> list[Report]:
-    return json.loads(Path(__file__).with_name("demo.json").read_text())
+@app.get(prefix + "/terrain")
+async def surface(
+    lat: float = Query(ge=-85, le=85),
+    lon: float = Query(ge=-180, le=180),
+    spacing: int = Query(250, ge=100, le=1000),
+):
+    return await screening.terrain(lat, lon, spacing)

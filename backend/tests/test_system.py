@@ -51,7 +51,7 @@ def test_routes():
     assert c.post(url + "energy/estimate", json=dict(kwp=1000, hours=1800)).json() == {
         "kWh": 1440000
     }
-    assert c.get(url + "demo/analysis").json()[0]["score"] > 0
+    assert c.get(url + "demo/analysis").status_code == 404
 
 
 def test_timeout(monkeypatch, tmp_path):
@@ -158,7 +158,9 @@ def test_ai_only_selects_evidence(monkeypatch):
 
     monkeypatch.setattr(assistant, "available", yes)
     monkeypatch.setattr(httpx.AsyncClient, "post", malicious)
-    site = c.get(url + "demo/analysis").json()[0]
+    site = a.analyse(
+        point, [dict(date=d, ghi=5, temp=25) for d in a.days(2024, 2025)], "Test"
+    )
     result = asyncio.run(assistant.explain([site], "5 MWp", 1000))
     assert "5000 kWp" in str(result) and "free land" not in str(result)
     assert result["mode"] == "Data-backed explanation"

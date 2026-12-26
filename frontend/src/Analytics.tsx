@@ -1,3 +1,4 @@
+import { Exposure, Terrain, Weather } from "./Weather";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download, Printer } from "lucide-react";
@@ -155,42 +156,6 @@ export function Assistant({
     </section>
   );
 }
-function Forecast({ site }: { site: Site }) {
-  const { data, error, isPending } = useQuery({
-    queryKey: ["forecast", id(site)],
-    queryFn: () =>
-      request<{
-        current: { temperature_2m: number; cloud_cover: number };
-        daily: {
-          time: string[];
-          shortwave_radiation_sum: number[];
-          temperature_2m_max: number[];
-        };
-      }>("weather/forecast?lat=" + site.lat + "&lon=" + site.lon),
-  });
-  return (
-    <section className="card">
-      <h2>Operational forecast · Open-Meteo</h2>
-      {isPending
-        ? "Loading…"
-        : error?.message ||
-          (data && (
-            <>
-              <p>
-                Now · {fmt(data.current.temperature_2m)} °C ·{" "}
-                {fmt(data.current.cloud_cover)}% cloud
-              </p>
-              {data.daily.time.map((d, i) => (
-                <p key={d}>
-                  {d} · {fmt(data.daily.temperature_2m_max[i])} °C high ·{" "}
-                  {fmt(data.daily.shortwave_radiation_sum[i])} MJ/m²
-                </p>
-              ))}
-            </>
-          ))}
-    </section>
-  );
-}
 export function Report({
   site: s,
   kw,
@@ -213,12 +178,10 @@ export function Report({
     queryFn: async () =>
       (
         await request<(Row & { date: string })[]>(
-          live
-            ? "weather/history?" +
-                new URLSearchParams(
-                  Object.entries(point(s)).map(([k, v]) => [k, String(v)]),
-                )
-            : "/" + s.name + ".json",
+          "weather/history?" +
+            new URLSearchParams(
+              Object.entries(point(s)).map(([k, v]) => [k, String(v)]),
+            ),
         )
       ).map((r) => ({
         ...r,
@@ -247,6 +210,9 @@ export function Report({
             Print / PDF
           </button>
           <a href="#compare">Compare</a>
+          <a className="primary" href="#finance">
+            Project economics →
+          </a>
         </div>
       </div>
       <p>
@@ -303,7 +269,7 @@ export function Report({
                 <option key={y}>{y}</option>
               ))}
             </select>
-            <button disabled={!rows.length} onClick={() => csv(rows)}>
+            <button disabled={!rows.length} onClick={() => csv(rows, s, year)}>
               <Download />
               CSV
             </button>
@@ -396,6 +362,12 @@ export function Report({
           ))}
         </section>
       </div>
+      {live && (
+        <div className="pair">
+          <Terrain site={s} />
+          <Exposure site={s} />
+        </div>
+      )}
       <section className="card">
         <h2>Site feasibility</h2>
         <p>
@@ -404,11 +376,7 @@ export function Report({
         </p>
       </section>
       <Assistant sites={[s]} live={live} kw={kw} />
-      {live ? (
-        <Forecast site={s} />
-      ) : (
-        <p>Short-term forecast unavailable in synthetic demo.</p>
-      )}
+      <Weather site={s} kw={kw} />
     </>
   );
 }
@@ -553,11 +521,42 @@ export function Compare({
     </>
   );
 }
+function ApiEstimate({
+  kw,
+  ghi,
+  ratio,
+}: {
+  kw: number;
+  ghi: number;
+  ratio: number;
+}) {
+  const verify = useMutation({
+    mutationFn: () =>
+      request<{ kWh: number }>("energy/estimate", {
+        kwp: kw,
+        hours: ghi,
+        ratio: ratio / 100,
+      }),
+  });
+  return (
+    <div>
+      <button disabled={verify.isPending} onClick={() => verify.mutate()}>
+        {verify.isPending ? "Checking…" : "Calculate with API"}
+      </button>
+      {verify.error && <p role="alert">{verify.error.message}</p>}
+      {verify.data && (
+        <p role="status">Server estimate · {fmt(verify.data.kWh)} kWh/year</p>
+      )}
+    </div>
+  );
+}
 export function Calculator({
+  live = false,
   s,
   kw,
   capacity,
 }: {
+  live?: boolean;
   s?: Site;
   kw: number;
   capacity: (n: number) => void;
@@ -573,6 +572,12 @@ export function Calculator({
   return (
     <>
       <h1>Energy calculator</h1>
+      {!s && (
+        <p>
+          Use manual inputs below or{" "}
+          <a href="#map">analyse a site to import irradiation →</a>
+        </p>
+      )}
       <p>
         {s?.name ?? "Manual input"} · Approximate horizontal irradiation model
       </p>
@@ -638,7 +643,18 @@ export function Calculator({
           ) : (
             <>
               <strong className="big">{fmt(output, 0)} kWh</strong>
-              <p>Annual estimate</p>
+              <p>
+                Annual estimate ·{" "}
+                {s && ghi === s.summary.ghi
+                  ? "site history"
+                  : "manual irradiation"}
+              </p>
+              {live && (
+                <ApiEstimate
+                  key={[kw, ghi, ratio].join("/")}
+                  {...{ kw, ghi, ratio }}
+                />
+              )}
               {Object.entries({
                 "Daily average · kWh": output / 365,
                 "Monthly average · kWh": output / 12,
@@ -660,13 +676,31 @@ export function Calculator({
         use PR 0.80.
       </p>
       {s && ghi === s.summary.ghi && output != null && (
-        <Chart
-          rows={s.typical.map((m) => ({
-            period: m.period,
-            value: generation(kw, m.ghi, ratio / 100),
-          }))}
-          label="Monthly output · kWh"
-        />
+        <>
+          <section className="card">
+            <h2>Historical generation range</h2>
+            <p>
+              Estimated annual output using each year's irradiation and the
+              current system assumptions. This range is descriptive, not a
+              production guarantee.
+            </p>
+            <Chart
+              rows={s.years.map((r) => ({
+                period: r.period,
+                value: generation(kw, r.ghi, ratio / 100),
+              }))}
+              label="Annual output · kWh"
+            />
+          </section>
+          <h2>Typical monthly generation</h2>
+          <Chart
+            rows={s.typical.map((m) => ({
+              period: m.period,
+              value: generation(kw, m.ghi, ratio / 100),
+            }))}
+            label="Monthly output · kWh"
+          />
+        </>
       )}
     </>
   );
